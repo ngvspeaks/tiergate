@@ -17,6 +17,15 @@ large model.
   (the build fails if Spring ever reaches it). `tiergate-server` wraps it in a Spring Boot REST
   API, configured from YAML. Works with Ollama and any OpenAI-compatible API.
 
+### Demo (50 seconds)
+
+[![tiergate demo: the bench, an escalation from LOCAL to LARGE, and a SENSITIVE task that stays local](docs/demo/tiergate-demo.png)](docs/demo/tiergate-demo.mp4)
+
+[Watch the demo video](docs/demo/tiergate-demo.mp4): the bench, a task escalating from LOCAL to
+LARGE over the REST API, and a SENSITIVE task that fails locally and is not escalated. All
+output in it is from real runs, using the bench's deterministic fake models and illustrative
+prices.
+
 ## How it works
 
 ```mermaid
