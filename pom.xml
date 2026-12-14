@@ -26,6 +26,7 @@
 
     <modules>
         <module>tiergate-core</module>
+        <module>tiergate-server</module>
     </modules>
 
     <properties>
@@ -74,6 +75,11 @@
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
                     <version>3.5.2</version>
+                </plugin>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-enforcer-plugin</artifactId>
+                    <version>3.5.0</version>
                 </plugin>
                 <!-- Build tool only, for `mvn exec:java`; adds no runtime dependency. -->
                 <plugin>

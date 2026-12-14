@@ -42,7 +42,7 @@ import java.util.stream.Collectors;
  * Costs use the bench's illustrative prices, so they show the mechanism, not a real bill.
  *
  * <pre>
- *   mvn -q compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo -Dexec.args="--help"
+ *   mvn -q -pl tiergate-core compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo -Dexec.args="--help"
  * </pre>
  */
 public final class LiveDemo {

@@ -1,0 +1,20 @@
+spring:
+  application:
+    name: tiergate
+  threads:
+    virtual:
+      enabled: true
+  main:
+    banner-mode: off
+
+server:
+  # The server has no caller authentication yet, so by default it only listens on
+  # this machine. Exposing it on a network needs an auth layer first.
+  address: 127.0.0.1
+  port: 8080
+  error:
+    # Never put exception messages or stack traces in error responses.
+    include-message: never
+    include-stacktrace: never
+    include-exception: false
+    include-binding-errors: never

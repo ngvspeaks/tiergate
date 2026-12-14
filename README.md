@@ -13,7 +13,8 @@ large model.
   an escalation.
 - **Exact cost ledger:** `BigDecimal` money, one entry per call, and a summary with savings
   against an always-LARGE baseline.
-- **Small:** Jackson and JUnit 5 are the only dependencies. Works with Ollama and any
+- **Small core:** `tiergate-core` depends on Jackson only (the build fails if Spring ever
+  reaches it). An optional Spring Boot REST layer lives in `tiergate-server`. Works with Ollama and any
   OpenAI-compatible API.
 
 ## How it works
@@ -77,18 +78,18 @@ mvn test
 ```
 
 ```bash
-mvn -q compile exec:java
+mvn -q -pl tiergate-core compile exec:java
 ```
 
 ```bash
-mvn -q compile exec:java -Dexec.args=--per-task
+mvn -q -pl tiergate-core compile exec:java -Dexec.args=--per-task
 ```
 
 The bench uses fake models only. It needs no API key and makes no network calls.
 
 ## Bench results
 
-Output of `mvn -q compile exec:java`, copied verbatim:
+Output of `mvn -q -pl tiergate-core compile exec:java`, copied verbatim:
 
 ```
 tiergate bench: deterministic fake models, illustrative prices (not a real rate card)
@@ -167,7 +168,7 @@ ollama pull llama3.2:1b && ollama pull llama3.2:3b && ollama pull qwen2.5-coder:
 ```
 
 ```bash
-mvn -q compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo \
+mvn -q -pl tiergate-core compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo \
   -Dexec.args="--local=llama3.2:1b --mid=llama3.2:3b --large=qwen2.5-coder:7b"
 ```
 
@@ -175,7 +176,7 @@ To put LARGE on a hosted OpenAI-compatible API instead, with the key read from a
 variable:
 
 ```bash
-mvn -q compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo \
+mvn -q -pl tiergate-core compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo \
   -Dexec.args="--local=llama3.2:1b --mid=llama3.2:3b --large=MODEL --large-endpoint=https://HOST/v1/chat/completions --large-key-env=MY_API_KEY"
 ```
 
@@ -325,7 +326,7 @@ mvn test
 ```
 
 ```bash
-mvn -q compile exec:java
+mvn -q -pl tiergate-core compile exec:java
 ```
 
 - **Build:** compiles with `-Xlint:all` and no warnings.

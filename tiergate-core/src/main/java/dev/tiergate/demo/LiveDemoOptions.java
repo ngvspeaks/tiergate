@@ -69,7 +69,7 @@ public record LiveDemoOptions(URI endpoint, String localModel, Optional<TierTarg
 
             Example, all tiers on Ollama, no API key:
               ollama pull llama3.2:1b && ollama pull llama3.2:3b && ollama pull qwen2.5-coder:7b
-              mvn -q compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo \\
+              mvn -q -pl tiergate-core compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo \\
                 -Dexec.args="--local=llama3.2:1b --mid=llama3.2:3b --large=qwen2.5-coder:7b"
             """.formatted(ClientConfig.OLLAMA_ENDPOINT, String.join(",", DEFAULT_TASKS));
 

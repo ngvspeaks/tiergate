@@ -24,8 +24,8 @@ import java.util.stream.Collectors;
  * and prints a comparison. No network, no API key, same output on every run.
  *
  * <pre>
- *   mvn -q compile exec:java                      # summary
- *   mvn -q compile exec:java -Dexec.args=--per-task   # plus every attempt of the cascade
+ *   mvn -q -pl tiergate-core compile exec:java                            # summary
+ *   mvn -q -pl tiergate-core compile exec:java -Dexec.args=--per-task   # plus every attempt of the cascade
  * </pre>
  */
 public final class Bench {
