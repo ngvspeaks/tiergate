@@ -7,21 +7,25 @@ import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Supplier;
 
 /** Test client that plays back a script of behaviours, repeating the last one. */
 final class ScriptedClient implements ModelClient {
 
-    private final Deque<Supplier<Completion>> script;
-    private Supplier<Completion> last;
+    /** One scripted behaviour. Non-generic so varargs of it are reifiable. */
+    @FunctionalInterface
+    interface Step {
+        Completion run();
+    }
+
+    private final Deque<Step> script;
+    private Step last;
     private final AtomicInteger calls = new AtomicInteger();
 
-    private ScriptedClient(List<Supplier<Completion>> steps) {
+    private ScriptedClient(List<Step> steps) {
         this.script = new ArrayDeque<>(steps);
     }
 
-    @SafeVarargs
-    static ScriptedClient of(Supplier<Completion>... steps) {
+    static ScriptedClient of(Step... steps) {
         return new ScriptedClient(List.of(steps));
     }
 
@@ -29,17 +33,17 @@ final class ScriptedClient implements ModelClient {
         return of(answer(text));
     }
 
-    static Supplier<Completion> answer(String text) {
+    static Step answer(String text) {
         return () -> new Completion(text, 100, 20);
     }
 
-    static Supplier<Completion> error(String safeMessage) {
+    static Step error(String safeMessage) {
         return () -> {
             throw new ModelCallException(safeMessage);
         };
     }
 
-    static Supplier<Completion> hang() {
+    static Step hang() {
         return () -> {
             try {
                 Thread.sleep(10_000);
@@ -56,7 +60,7 @@ final class ScriptedClient implements ModelClient {
         if (!script.isEmpty()) {
             last = script.poll();
         }
-        return last.get();
+        return last.run();
     }
 
     int calls() {
