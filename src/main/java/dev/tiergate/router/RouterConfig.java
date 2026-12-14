@@ -57,8 +57,17 @@ public final class RouterConfig {
             return tier(tier, client, TierSettings.DEFAULT);
         }
 
+        /**
+         * @throws IllegalArgumentException if a remote client is put on a tier that is not hosted
+         */
         public Builder tier(Tier tier, ModelClient client, TierSettings tierSettings) {
-            clients.put(Objects.requireNonNull(tier, "tier"), Objects.requireNonNull(client, "client"));
+            Objects.requireNonNull(tier, "tier");
+            Objects.requireNonNull(client, "client");
+            if (client.isRemote() && !tier.isHosted()) {
+                throw new IllegalArgumentException(
+                        "tier " + tier + " must stay on this machine, but its client is remote: " + client);
+            }
+            clients.put(tier, client);
             settings.put(tier, Objects.requireNonNull(tierSettings, "tierSettings"));
             return this;
         }
