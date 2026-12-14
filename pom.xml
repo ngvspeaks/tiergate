@@ -12,6 +12,14 @@
     <name>tiergate</name>
     <description>Cost-aware model gateway: cheapest capable tier, deterministic validation, escalation on failure.</description>
 
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/license/mit</url>
+            <distribution>repo</distribution>
+        </license>
+    </licenses>
+
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>

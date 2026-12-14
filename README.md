@@ -285,3 +285,7 @@ mvn -q compile exec:java
 - **Bench fixtures:** all bench people, companies and records are fictional. Email addresses
   use reserved `example.*` domains. Test secrets are built by joining string fragments, so the
   repository doesn't trip secret scanners.
+
+## License
+
+[MIT](LICENSE)
