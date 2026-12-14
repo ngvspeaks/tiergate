@@ -66,6 +66,7 @@ flowchart LR
 | `dev.tiergate.ledger` | `Ledger`, `LedgerEntry`, `LedgerSummary` |
 | `dev.tiergate.client` | `OpenAiCompatibleClient`, `ClientConfig` |
 | `dev.tiergate.bench` | Deterministic fake models, 30 bench tasks, `Bench` main |
+| `dev.tiergate.demo` | `LiveDemo` main: bench tasks against Ollama or a hosted API |
 
 ## Quick start
 
@@ -153,6 +154,56 @@ What the bench *does* show:
 The *ledger estimate* line prices the cascade's own final answers at LARGE rates. Here it
 exactly matches the measured always-LARGE cost, because the fakes return identical text on
 every tier. With real models the two would differ, which is why the bench reports both.
+
+## Try it against real models (Ollama)
+
+`LiveDemo` runs bench tasks against real models. It defaults to 8 tasks covering every task
+type, plus 2 SENSITIVE ones. LOCAL runs on Ollama. MID and LARGE can be bigger Ollama
+models, so the whole cascade runs on your machine without an API key, or they can point at a
+hosted API.
+
+```bash
+ollama pull llama3.2:1b && ollama pull llama3.2:3b && ollama pull qwen2.5-coder:7b
+```
+
+```bash
+mvn -q compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo \
+  -Dexec.args="--local=llama3.2:1b --mid=llama3.2:3b --large=qwen2.5-coder:7b"
+```
+
+To put LARGE on a hosted OpenAI-compatible API instead, with the key read from an environment
+variable:
+
+```bash
+mvn -q compile exec:java -Dexec.mainClass=dev.tiergate.demo.LiveDemo \
+  -Dexec.args="--local=llama3.2:1b --mid=llama3.2:3b --large=MODEL --large-endpoint=https://HOST/v1/chat/completions --large-key-env=MY_API_KEY"
+```
+
+Options:
+
+- `--tasks=all` runs all 30 tasks; `--tasks=inv-01,code-07` picks specific ones.
+- `--show-answers` prints accepted answers. Prompts are never printed.
+- `--help` lists everything.
+
+What the demo checks for you:
+
+- **Preflight:** if Ollama isn't running, it says so and exits. If a model isn't pulled, it
+  prints the `ollama pull` command.
+- **LOCAL must be local:** it refuses a non-loopback endpoint for LOCAL, plain `http://` to a
+  remote host, and a key variable that isn't set.
+- **Exit codes:** 0 on success, 2 for bad options, 3 if the server is unreachable, and 1 if a
+  SENSITIVE task ever reaches MID or LARGE.
+
+Notes:
+
+- **SENSITIVE tasks stay on the LOCAL tier even when MID and LARGE are local models.** The policy
+  works on tiers, not on where a model happens to run.
+- **Costs use the bench's illustrative prices.** They show the mechanism, not a bill.
+- **Results with real models will vary**, unlike the deterministic bench above. These model names
+  are suggestions; any chat model works.
+- **Tested against a stub only.** `LiveDemoTest` runs the demo end to end against a local stub
+  that speaks Ollama's API. It hasn't been run against a real Ollama in this repository, so
+  there's no sample output here.
 
 ## Using it
 

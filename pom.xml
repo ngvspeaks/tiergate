@@ -25,6 +25,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <jackson.version>2.18.2</jackson.version>
         <junit.version>5.11.4</junit.version>
+        <!-- Default for `mvn exec:java`; override with -Dexec.mainClass=dev.tiergate.demo.LiveDemo -->
+        <exec.mainClass>dev.tiergate.bench.Bench</exec.mainClass>
     </properties>
 
     <dependencies>
@@ -63,9 +65,6 @@
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
                 <version>3.5.0</version>
-                <configuration>
-                    <mainClass>dev.tiergate.bench.Bench</mainClass>
-                </configuration>
             </plugin>
         </plugins>
     </build>
