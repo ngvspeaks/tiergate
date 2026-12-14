@@ -4,9 +4,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.tiergate.bench.BenchCase;
@@ -55,8 +55,8 @@ class LiveDemoTest {
         });
         server.createContext("/v1/chat/completions", ex -> {
             JsonNode req = MAPPER.readTree(ex.getRequestBody());
-            String model = req.path("model").asText();
-            String prompt = req.at("/messages/0/content").asText();
+            String model = req.path("model").asString();
+            String prompt = req.at("/messages/0/content").asString();
             BenchCase c = BY_PROMPT.get(prompt);
             calls.add(new Call(model, c.task().id(), c.task().isSensitive()));
             String answer = SKILL.get(model) >= c.difficulty() ? c.goodAnswer() : c.badAnswer();

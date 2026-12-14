@@ -8,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.tiergate.model.Completion;
@@ -120,9 +120,9 @@ class OpenAiCompatibleClientTest {
         assertEquals("application/json", req.contentType());
 
         JsonNode body = MAPPER.readTree(req.body());
-        assertEquals("test-model", body.get("model").asText());
-        assertEquals("user", body.at("/messages/0/role").asText());
-        assertEquals(PROMPT, body.at("/messages/0/content").asText());
+        assertEquals("test-model", body.get("model").asString());
+        assertEquals("user", body.at("/messages/0/role").asString());
+        assertEquals(PROMPT, body.at("/messages/0/content").asString());
         assertEquals(0, body.get("temperature").asInt());
         assertFalse(body.get("stream").asBoolean());
         assertFalse(body.has("max_tokens"));

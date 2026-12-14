@@ -1,11 +1,11 @@
 package dev.tiergate.validate;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import java.util.function.Predicate;
 
 /** JSON value types a {@link JsonShapeValidator} can require. */
 public enum FieldType {
-    STRING(JsonNode::isTextual),
+    STRING(JsonNode::isString),
     NUMBER(JsonNode::isNumber),
     INTEGER(JsonNode::isIntegralNumber),
     BOOLEAN(JsonNode::isBoolean),

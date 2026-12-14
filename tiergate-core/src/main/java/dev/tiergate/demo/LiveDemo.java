@@ -1,7 +1,8 @@
 package dev.tiergate.demo;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import dev.tiergate.bench.BenchCase;
 import dev.tiergate.bench.BenchTasks;
 import dev.tiergate.client.ClientConfig;
@@ -188,9 +189,9 @@ public final class LiveDemo {
         Set<String> installed = new TreeSet<>();
         try {
             for (JsonNode m : MAPPER.readTree(response.body()).path("models")) {
-                installed.add(m.path("name").asText());
+                installed.add(m.path("name").asString());
             }
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             return true;
         }
         for (String model : localModels(o)) {

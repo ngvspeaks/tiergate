@@ -1,9 +1,9 @@
 package dev.tiergate.client;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import dev.tiergate.model.Completion;
 import dev.tiergate.model.ModelCallException;
 import dev.tiergate.model.ModelClient;
@@ -107,7 +107,7 @@ public final class OpenAiCompatibleClient implements ModelClient {
         config.maxOutputTokens().ifPresent(max -> body.put("max_tokens", max));
         try {
             return MAPPER.writeValueAsString(body);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new ModelCallException("could not encode request");
         }
     }
@@ -116,14 +116,14 @@ public final class OpenAiCompatibleClient implements ModelClient {
         JsonNode root;
         try {
             root = MAPPER.readTree(body);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new ModelCallException("unparseable response from " + host());
         }
         JsonNode content = root.path("choices").path(0).path("message").path("content");
-        if (!content.isTextual()) {
+        if (!content.isString()) {
             throw new ModelCallException("response from " + host() + " has no message content");
         }
-        String text = content.asText();
+        String text = content.asString();
         JsonNode usage = root.path("usage");
         int in = tokens(usage.path("prompt_tokens"), prompt);
         int out = tokens(usage.path("completion_tokens"), text);
