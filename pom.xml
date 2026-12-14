@@ -50,6 +50,15 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
             </plugin>
+            <!-- Build tool only, for `mvn compile exec:java`; adds no runtime dependency. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>exec-maven-plugin</artifactId>
+                <version>3.5.0</version>
+                <configuration>
+                    <mainClass>dev.tiergate.bench.Bench</mainClass>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

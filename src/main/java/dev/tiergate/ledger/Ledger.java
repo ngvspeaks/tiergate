@@ -105,7 +105,8 @@ public final class Ledger {
                 savingsPercent(largeOnly, publicCost));
     }
 
-    static BigDecimal savingsPercent(BigDecimal baseline, BigDecimal actual) {
+    /** {@code (baseline - actual) / baseline * 100}, 2 decimals, half-up; 0 when the baseline is 0. */
+    public static BigDecimal savingsPercent(BigDecimal baseline, BigDecimal actual) {
         if (baseline.signum() == 0) {
             return BigDecimal.ZERO.setScale(2);
         }
