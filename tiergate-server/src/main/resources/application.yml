@@ -18,3 +18,58 @@ server:
     include-stacktrace: never
     include-exception: false
     include-binding-errors: never
+
+tiergate:
+  max-attempts: 6
+
+  # Which client serves each tier. A tier that is left out is skipped.
+  # Default: LOCAL only, on Ollama. To add hosted tiers, see the commented example below.
+  tiers:
+    local:
+      endpoint: http://localhost:11434/v1/chat/completions
+      model: llama3.2
+      retries: 0
+      timeout: 120s
+    # mid:
+    #   endpoint: https://api.example.com/v1/chat/completions   # https is required off-machine
+    #   model: your-mid-model
+    #   api-key-env: TIERGATE_MID_KEY                           # the variable's name, never the key
+    #   retries: 1
+    #   timeout: 60s
+
+  # Price per 1,000 tokens. Every configured tier needs a price, and LARGE always does,
+  # because savings are reported against an always-LARGE baseline.
+  # THESE ARE ILLUSTRATIVE NUMBERS, not any provider's rate card. Replace them with yours.
+  prices:
+    local: { input: "0", output: "0" }
+    mid:   { input: "0.0005", output: "0.0015" }
+    large: { input: "0.005", output: "0.015" }
+
+  # A task names one of these by its validatorId.
+  validators:
+    invoice:
+      type: json-shape
+      fields: { vendor: STRING, total: NUMBER, currency: STRING, dueDate: STRING }
+    contact:
+      type: json-shape
+      fields: { name: STRING, email: STRING, company: STRING, employees: INTEGER }
+    ticket:
+      type: json-shape
+      fields: { category: STRING, priority: INTEGER, needsHuman: BOOLEAN }
+    employee:
+      type: json-shape
+      fields: { employeeId: STRING, team: STRING, reviewDue: STRING }
+    account:
+      type: json-shape
+      fields: { accountId: STRING, plan: STRING, churnRisk: BOOLEAN }
+    sentiment:
+      type: regex
+      pattern: "(?i)positive|negative|neutral"
+      mode: matches
+    compiles:
+      type: java-compile
+    no-secrets:
+      type: secret-scan
+    java:
+      type: all-of
+      of: [compiles, no-secrets]

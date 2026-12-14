@@ -1,0 +1,7 @@
+# Deterministic bench fakes on every tier: no Ollama, no API key, no network.
+# They answer the bench prompts only (see tiergate-core BenchTasks); any other prompt is a call error.
+tiergate:
+  tiers:
+    local: { kind: fake, skill: 1, timeout: 5s }
+    mid:   { kind: fake, skill: 2, timeout: 5s }
+    large: { kind: fake, skill: 3, timeout: 5s }
