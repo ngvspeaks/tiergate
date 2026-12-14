@@ -60,6 +60,14 @@ class SecretScanValidatorTest {
     }
 
     @Test
+    void findsSecretsEmbeddedInStructuredOutput() {
+        String key = "AK" + "IA" + repeat('Q', 16);
+        assertFalse(scanner.validate("{\"config\":{\"aws\":\"" + key + "\"}}").pass());
+        assertFalse(scanner.validate("```yaml\ncreds:\n  id: " + key + "\n```").pass());
+        assertFalse(scanner.validate("line one\nline two\nauthorization: BEARER " + repeat('t', 30)).pass());
+    }
+
+    @Test
     void emptyOutputPasses() {
         assertTrue(scanner.validate("").pass());
     }

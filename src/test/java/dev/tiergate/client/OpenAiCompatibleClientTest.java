@@ -226,6 +226,31 @@ class OpenAiCompatibleClientTest {
     }
 
     @Test
+    void blankKeyCountsAsMissing() {
+        UnaryOperator<String> blankEnv = Map.of("BLANK", "   ")::get;
+        assertThrows(IllegalStateException.class,
+                () -> new OpenAiCompatibleClient(config(Optional.of("BLANK")), blankEnv, HttpClient.newHttpClient()));
+    }
+
+    @Test
+    void rejectsInvalidConfig() {
+        assertThrows(IllegalArgumentException.class, () -> ClientConfig.ollama(" "));
+        assertThrows(IllegalArgumentException.class, () -> new ClientConfig(URI.create("file:///tmp/x"), "m",
+                Optional.empty(), Duration.ofSeconds(1), Duration.ofSeconds(1), Optional.empty()));
+        assertThrows(IllegalArgumentException.class, () -> new ClientConfig(URI.create("ftp://localhost/x"), "m",
+                Optional.empty(), Duration.ofSeconds(1), Duration.ofSeconds(1), Optional.empty()));
+    }
+
+    @Test
+    void negativeOrMissingUsageFieldsAreEstimated() {
+        responder = ex -> respond(ex, 200, """
+                {"choices":[{"message":{"content":"abcd"}}],"usage":{"prompt_tokens":-5,"completion_tokens":"x"}}""");
+        Completion c = client(Optional.empty()).complete(PROMPT);
+        assertEquals((PROMPT.length() + 3) / 4, c.inputTokens());
+        assertEquals(1, c.outputTokens());
+    }
+
+    @Test
     void toStringNeverContainsTheKey() {
         String s = client(Optional.of("TIERGATE_TEST_KEY")).toString();
         assertFalse(s.contains(FAKE_KEY), s);

@@ -1,5 +1,6 @@
 package dev.tiergate.validate;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -56,6 +57,36 @@ class JavaCompileValidatorTest {
         assertFalse(compiler.validate("Sure! Here is the class you asked for.").pass());
         assertFalse(compiler.validate("").pass());
         assertFalse(compiler.validate("// nothing here\nimport java.util.List;").pass());
+    }
+
+    @Test
+    void compilingNeverRunsTheCode() {
+        String key = "tiergate.test.ran." + System.nanoTime();
+        String src = """
+                public class SideEffect {
+                    static { System.setProperty("%s", "yes"); }
+                    public static void main(String[] args) { System.setProperty("%s", "yes"); }
+                }
+                """.formatted(key, key);
+        assertTrue(compiler.validate(src).pass());
+        assertEquals(null, System.getProperty(key), "generated code was executed");
+    }
+
+    @Test
+    void acceptsPackageDeclaration() {
+        assertTrue(compiler.validate("package com.example.gen;\n\npublic class InPackage { }").pass());
+    }
+
+    @Test
+    void reportsErrorCountAndCapsDetail() {
+        Verdict v = compiler.validate("""
+                public class Many {
+                    int a = "1"; int b = "2"; int c = "3"; int d = "4";
+                }
+                """);
+        assertFalse(v.pass());
+        assertTrue(v.reason().startsWith("compile failed (4 errors)"), v.reason());
+        assertEquals(3, v.reason().split("incompatible types", -1).length - 1, v.reason());
     }
 
     @Test

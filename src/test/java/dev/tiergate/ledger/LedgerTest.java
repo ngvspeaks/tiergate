@@ -147,6 +147,33 @@ class LedgerTest {
     }
 
     @Test
+    void manyTinyCostsSumExactly() {
+        // 1,000 MID calls of (1 in, 1 out): each 0.0005 + 0.0015 = 0.002, total exactly 2.
+        // With double arithmetic this sum drifts; with BigDecimal it must not.
+        Ledger ledger = new Ledger(PRICES);
+        for (int i = 0; i < 1_000; i++) {
+            ledger.record(new RoutingResult.Routed(task("m" + i, Sensitivity.PUBLIC), Tier.MID,
+                    new Completion("x", 1, 1), List.of(passed(Tier.MID, 1, 1))));
+        }
+        assertEquals(new BigDecimal("2.000000"), ledger.summary().publicCost().setScale(6));
+        assertMoney("2", ledger.summary().publicCost());
+    }
+
+    @Test
+    void retriesAreSeparateEntries() {
+        Ledger ledger = new Ledger(PRICES);
+        ledger.record(new RoutingResult.Routed(task("R", Sensitivity.PUBLIC), Tier.LOCAL, new Completion("x", 1, 1),
+                List.of(new Attempt.Errored(Tier.LOCAL, 1, "HTTP 503", MS),
+                        new Attempt.TimedOut(Tier.LOCAL, 2, MS),
+                        new Attempt.Passed(Tier.LOCAL, 3, new Completion("x", 1, 1), MS))));
+        assertEquals(List.of(1, 2, 3), ledger.entries().stream().map(LedgerEntry::tryNumber).toList());
+        assertEquals(List.of(Outcome.ERRORED, Outcome.TIMED_OUT, Outcome.PASSED),
+                ledger.entries().stream().map(LedgerEntry::outcome).toList());
+        assertEquals(3, ledger.summary().calls());
+        assertEquals(1, ledger.summary().tasks());
+    }
+
+    @Test
     void pricingMustIncludeLargeAndNoDuplicates() {
         assertThrows(IllegalArgumentException.class,
                 () -> new Ledger(List.of(TierConfig.of(Tier.LOCAL, "0", "0"))));
