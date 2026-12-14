@@ -162,11 +162,12 @@ class LedgerTest {
     @Test
     void retriesAreSeparateEntries() {
         Ledger ledger = new Ledger(PRICES);
-        ledger.record(new RoutingResult.Routed(task("R", Sensitivity.PUBLIC), Tier.LOCAL, new Completion("x", 1, 1),
+        List<LedgerEntry> added = ledger.record(new RoutingResult.Routed(task("R", Sensitivity.PUBLIC), Tier.LOCAL, new Completion("x", 1, 1),
                 List.of(new Attempt.Errored(Tier.LOCAL, 1, "HTTP 503", MS),
                         new Attempt.TimedOut(Tier.LOCAL, 2, MS),
                         new Attempt.Passed(Tier.LOCAL, 3, new Completion("x", 1, 1), MS))));
         assertEquals(List.of(1, 2, 3), ledger.entries().stream().map(LedgerEntry::tryNumber).toList());
+        assertEquals(ledger.entries(), added);
         assertEquals(List.of(Outcome.ERRORED, Outcome.TIMED_OUT, Outcome.PASSED),
                 ledger.entries().stream().map(LedgerEntry::outcome).toList());
         assertEquals(3, ledger.summary().calls());

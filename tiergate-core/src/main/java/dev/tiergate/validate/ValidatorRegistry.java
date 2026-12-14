@@ -30,6 +30,11 @@ public final class ValidatorRegistry {
         return byId.containsKey(id);
     }
 
+    /** All registered ids, sorted. */
+    public java.util.SortedSet<String> ids() {
+        return java.util.Collections.unmodifiableSortedSet(new java.util.TreeSet<>(byId.keySet()));
+    }
+
     public static final class Builder {
         private final Map<String, Validator> byId = new LinkedHashMap<>();
 

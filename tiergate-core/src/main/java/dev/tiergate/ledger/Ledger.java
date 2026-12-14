@@ -49,8 +49,8 @@ public final class Ledger {
         this.pricing = map;
     }
 
-    /** Records every attempt of a routed task. */
-    public void record(RoutingResult result) {
+    /** Records every attempt of a routed task and returns the entries added, in attempt order. */
+    public List<LedgerEntry> record(RoutingResult result) {
         List<LedgerEntry> entries = result.attempts().stream()
                 .map(a -> toEntry(result, a))
                 .toList();
@@ -59,6 +59,7 @@ public final class Ledger {
         synchronized (records) {
             records.add(record);
         }
+        return entries;
     }
 
     /** Every call recorded so far, in order. */

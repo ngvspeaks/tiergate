@@ -52,6 +52,7 @@ class CompositeValidatorTest {
                 .register("no-secrets", new SecretScanValidator())
                 .build();
         assertTrue(registry.contains("no-secrets"));
+        assertEquals(java.util.List.of("no-secrets"), java.util.List.copyOf(registry.ids()));
         assertTrue(registry.get("no-secrets").validate("hello").pass());
         assertThrows(IllegalArgumentException.class, () -> registry.get("missing"));
         assertThrows(IllegalArgumentException.class, () -> ValidatorRegistry.builder()
