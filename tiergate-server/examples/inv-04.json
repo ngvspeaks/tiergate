@@ -1,0 +1,7 @@
+{
+  "id" : "inv-04",
+  "type" : "JSON_EXTRACTION",
+  "sensitivity" : "PUBLIC",
+  "validatorId" : "invoice",
+  "prompt" : "Extract vendor, total (number), currency (ISO code) and dueDate (YYYY-MM-DD) as a JSON object from this invoice. Reply with JSON only.\n\natlas catering // event 06 jan 2026\nsubtotal 400,00 $   vat 32,10\ntot. incl. vat 432,10 $ -- pay within 14 days of event"
+}

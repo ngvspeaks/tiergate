@@ -1,0 +1,7 @@
+{
+  "id" : "sent-01",
+  "type" : "FREE_TEXT",
+  "sensitivity" : "PUBLIC",
+  "validatorId" : "sentiment",
+  "prompt" : "Classify the sentiment of this review as positive, negative or neutral. Reply with one word.\n\nCheckout was fast and the support team was lovely."
+}

@@ -1,0 +1,7 @@
+{
+  "id" : "hr-03",
+  "type" : "JSON_EXTRACTION",
+  "sensitivity" : "SENSITIVE",
+  "validatorId" : "employee",
+  "prompt" : "Extract employeeId, team and reviewDue (YYYY-MM-DD) as JSON from this confidential HR note (fictional). Reply with JSON only.\n\nFollowing the grievance raised in Nov, E-31105 transfers from Sales to Partnerships; first review with the new manager due end of Q1 (31 Mar 2026)."
+}

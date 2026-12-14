@@ -13,9 +13,9 @@ large model.
   an escalation.
 - **Exact cost ledger:** `BigDecimal` money, one entry per call, and a summary with savings
   against an always-LARGE baseline.
-- **Small core:** `tiergate-core` depends on Jackson only (the build fails if Spring ever
-  reaches it). An optional Spring Boot REST layer lives in `tiergate-server`. Works with Ollama and any
-  OpenAI-compatible API.
+- **Small core, optional server:** `tiergate-core` is a library that depends on Jackson only
+  (the build fails if Spring ever reaches it). `tiergate-server` wraps it in a Spring Boot REST
+  API, configured from YAML. Works with Ollama and any OpenAI-compatible API.
 
 ## How it works
 
@@ -59,7 +59,14 @@ flowchart LR
     largec -->|"HTTPS, PUBLIC tasks only"| largeapi["Hosted large model"]
 ```
 
-| Package | Contents |
+| Module | Contents | Dependencies |
+|---|---|---|
+| `tiergate-core` | Routing, validation, ledger, HTTP client, bench, live demo | Jackson 3 |
+| `tiergate-server` | REST API and YAML configuration over the core | `tiergate-core`, Spring Boot 4.2 (Web MVC) |
+
+See [ADR 0002](docs/adr/0002-module-split-and-jackson-3.md) for why it is split this way.
+
+| Package (core) | Contents |
 |---|---|
 | `dev.tiergate.model` | `Tier`, `Task`, `Sensitivity`, `TaskType`, `Completion`, `ModelClient`, `TierConfig` (prices), `ModelCallException` |
 | `dev.tiergate.validate` | `Validator`, `Verdict`, `JsonShapeValidator`, `RegexValidator`, `SecretScanValidator`, `JavaCompileValidator`, `CompositeValidator`, `ValidatorRegistry` |
@@ -68,6 +75,11 @@ flowchart LR
 | `dev.tiergate.client` | `OpenAiCompatibleClient`, `ClientConfig` |
 | `dev.tiergate.bench` | Deterministic fake models, 30 bench tasks, `Bench` main |
 | `dev.tiergate.demo` | `LiveDemo` main: bench tasks against Ollama or a hosted API |
+
+| Package (server) | Contents |
+|---|---|
+| `dev.tiergate.server.config` | `TiergateProperties` (binds `tiergate.*`), factories for clients, validators and the ledger, startup error messages |
+| `dev.tiergate.server.api` | `POST /v1/tasks`, `GET /v1/ledger/*`, `GET /v1/validators`, request checks and error responses |
 
 ## Quick start
 
@@ -252,6 +264,246 @@ System.out.println(ledger.summary());
 - **Checked:** this snippet compiles against the current code. It hasn't been run against a
   live model in this repository.
 
+## Run it as a service
+
+`tiergate-server` exposes the router over HTTP. Build it, then start it with the `fake`
+profile, which uses the bench's fake models on all three tiers and needs nothing else:
+
+```bash
+mvn -q install -DskipTests
+```
+
+```bash
+java -jar tiergate-server/target/tiergate-server-0.1.0-SNAPSHOT.jar --spring.profiles.active=fake
+```
+
+It logs where each tier goes, and listens on `127.0.0.1:8080` only:
+
+```
+tier LOCAL: bench fake, skill 1 (stays on this machine)
+tier MID: bench fake, skill 2 (PUBLIC tasks only)
+tier LARGE: bench fake, skill 3 (PUBLIC tasks only)
+```
+
+Without a profile it uses the shipped `application.yml`: LOCAL only, on Ollama's `llama3.2`.
+Any setting can be overridden on the command line, for example
+`--tiergate.tiers.local.model=llama3.2:1b`.
+
+### Endpoints
+
+| Method and path | Returns |
+|---|---|
+| `POST /v1/tasks` | **200** with the tier and the answer, or **422** with the failure reason. Both list every attempt with its tokens, cost and latency |
+| `GET /v1/ledger/summary` | Totals, calls per tier, the always-LARGE estimate and savings |
+| `GET /v1/ledger/entries?limit=N` | The last N calls (default 100, at most 1,000). Metadata only |
+| `GET /v1/validators` | The configured validator ids |
+
+A task is `{"id", "type", "sensitivity", "validatorId", "prompt"}`. `sensitivity`
+(`PUBLIC` or `SENSITIVE`), `validatorId` and `prompt` are required. `id` is optional (a UUID
+is generated) and must match `[A-Za-z0-9._:-]{1,64}`. `type` defaults to `FREE_TEXT`. Prompts
+can be up to 200,000 characters. Money is returned as an exact decimal string.
+
+### Examples
+
+The request bodies are in [`tiergate-server/examples/`](tiergate-server/examples). They are
+bench tasks, so the fake models recognise them; `ExamplesTest` keeps them identical to the
+bench. The output below is from a real run against a freshly started server, formatted
+with `jq`, from the repository root.
+
+**Answered on LOCAL** (HTTP 200):
+
+```
+$ curl -s -H 'Content-Type: application/json' -d @tiergate-server/examples/sent-01.json localhost:8080/v1/tasks | jq
+{
+  "taskId": "sent-01",
+  "status": "ROUTED",
+  "tier": "LOCAL",
+  "answer": "positive",
+  "cost": "0",
+  "attempts": [
+    {
+      "tier": "LOCAL",
+      "tryNumber": 1,
+      "outcome": "PASSED",
+      "reason": "ok",
+      "inputTokens": 36,
+      "outputTokens": 2,
+      "cost": "0",
+      "latencyMs": 2
+    }
+  ]
+}
+```
+
+**Escalated twice, answered on LARGE** (HTTP 200):
+
+```
+$ curl -s -H 'Content-Type: application/json' -d @tiergate-server/examples/inv-04.json localhost:8080/v1/tasks | jq
+{
+  "taskId": "inv-04",
+  "status": "ROUTED",
+  "tier": "LARGE",
+  "answer": "{\"vendor\":\"Atlas Catering\",\"total\":432.10,\"currency\":\"USD\",\"dueDate\":\"2026-01-20\"}",
+  "cost": "0.0006985",
+  "attempts": [
+    {
+      "tier": "LOCAL",
+      "tryNumber": 1,
+      "outcome": "REJECTED",
+      "reason": "validation failed: invalid JSON at line 1, column 82",
+      "inputTokens": 64,
+      "outputTokens": 21,
+      "cost": "0",
+      "latencyMs": 0
+    },
+    {
+      "tier": "MID",
+      "tryNumber": 1,
+      "outcome": "REJECTED",
+      "reason": "validation failed: invalid JSON at line 1, column 82",
+      "inputTokens": 64,
+      "outputTokens": 21,
+      "cost": "0.0000635",
+      "latencyMs": 0
+    },
+    {
+      "tier": "LARGE",
+      "tryNumber": 1,
+      "outcome": "PASSED",
+      "reason": "ok",
+      "inputTokens": 64,
+      "outputTokens": 21,
+      "cost": "0.000635",
+      "latencyMs": 0
+    }
+  ]
+}
+```
+
+**SENSITIVE, failed on LOCAL and not escalated** (HTTP 422):
+
+```
+$ curl -s -H 'Content-Type: application/json' -d @tiergate-server/examples/hr-03.json localhost:8080/v1/tasks | jq
+{
+  "taskId": "hr-03",
+  "status": "FAILED",
+  "failureReason": "SENSITIVE_LOCAL_FAILED",
+  "cost": "0",
+  "attempts": [
+    {
+      "tier": "LOCAL",
+      "tryNumber": 1,
+      "outcome": "REJECTED",
+      "reason": "validation failed: missing field 'employeeId'",
+      "inputTokens": 69,
+      "outputTokens": 12,
+      "cost": "0",
+      "latencyMs": 0
+    }
+  ]
+}
+```
+
+**Invalid requests** (HTTP 400) name the field and the rule, never the value sent:
+
+```
+$ curl -s -H 'Content-Type: application/json' -d '{"id": "a b", "prompt": "hi", "sensitivity": "PUBLIC", "validatorId": "nope"}' localhost:8080/v1/tasks | jq
+{
+  "detail": "The request has invalid fields.",
+  "status": 400,
+  "title": "Bad Request",
+  "errors": [
+    {
+      "field": "id",
+      "message": "must match [A-Za-z0-9._:-]{1,64}"
+    },
+    {
+      "field": "validatorId",
+      "message": "is not a configured validator; see GET /v1/validators"
+    }
+  ]
+}
+```
+
+A body that can't be read as a task, such as an unknown enum value, gets the same shape
+with that one error; the other checks run only once the body parses.
+
+**The ledger after those three tasks:**
+
+```
+$ curl -s localhost:8080/v1/ledger/summary | jq
+{
+  "tasks": 3,
+  "tasksPassed": 2,
+  "passRate": 0.6666666666666666,
+  "calls": 5,
+  "callsByTier": {
+    "LOCAL": 3,
+    "MID": 1,
+    "LARGE": 1
+  },
+  "totalCost": "0.0006985",
+  "sensitiveCost": "0",
+  "publicCost": "0.0006985",
+  "largeOnlyEstimate": "0.000845",
+  "savingsPercent": "17.34"
+}
+```
+
+```
+$ curl -s 'localhost:8080/v1/ledger/entries?limit=2' | jq -c '.entries[]'
+{"taskId":"inv-04","sensitivity":"PUBLIC","tier":"LARGE","tryNumber":1,"outcome":"PASSED","reason":"ok","inputTokens":64,"outputTokens":21,"cost":"0.000635","latencyMs":0}
+{"taskId":"hr-03","sensitivity":"SENSITIVE","tier":"LOCAL","tryNumber":1,"outcome":"REJECTED","reason":"validation failed: missing field 'employeeId'","inputTokens":69,"outputTokens":12,"cost":"0","latencyMs":0}
+```
+
+How to read these:
+
+- **Savings depend on the mix.** `inv-04` cost $0.0006985, more than the $0.000635 its
+  LARGE call alone would have cost, because the MID attempt was wasted. `sent-01` cost
+  nothing instead of $0.00021 at LARGE rates. Together that is 17.34% saved: the
+  always-LARGE estimate is $0.000845. Over the whole bench workload it is 63.00%. Sending all 30 bench tasks
+  through the API reproduces the bench's call counts and costs; `TaskApiTest` checks this.
+- **`hr-03` is in `calls` and `tasks`**, but not in the savings comparison, because SENSITIVE
+  tasks could never run on LARGE.
+- **Latencies are near 0** because the fakes answer instantly. Prices are the same
+  illustrative ones as the bench.
+
+### Configuration
+
+Everything is under `tiergate:` in
+[`application.yml`](tiergate-server/src/main/resources/application.yml): tiers, prices per
+1,000 tokens, validators and `max-attempts`. To add a hosted MID tier:
+
+```yaml
+tiergate:
+  tiers:
+    mid:
+      endpoint: https://api.example.com/v1/chat/completions   # https is required off-machine
+      model: your-mid-model
+      api-key-env: TIERGATE_MID_KEY                           # the variable's name, never the key
+      retries: 1
+      timeout: 60s
+```
+
+The configuration is checked at startup, and the server refuses to start if it is wrong.
+For example, pointing LOCAL at a hosted API:
+
+```
+$ java -jar tiergate-server/target/tiergate-server-0.1.0-SNAPSHOT.jar --tiergate.tiers.local.endpoint=https://api.example.com/v1/chat/completions
+...
+Description:
+
+Invalid tiergate configuration: tiergate.tiers.local.endpoint: tier LOCAL must stay on this machine, but its client is remote: OpenAiCompatibleClient[model=llama3.2, host=api.example.com, auth=none]
+
+Action:
+
+Fix 'tiergate.tiers.local.endpoint' in application.yml (or the matching environment variable or command-line property) and restart.
+```
+
+Other startup checks: a missing price for a configured tier or for LARGE, an API-key
+variable that isn't set, plain `http://` to a remote host, an unknown or circular validator
+reference, and a regex that doesn't compile.
+
 ## Security model
 
 ### What leaves the machine
@@ -264,13 +516,30 @@ System.out.println(ledger.summary());
 
 ### What stays on the machine
 
-- **Logs and errors.** tiergate has no logger. Exceptions and attempt reasons contain an HTTP
+- **Logs and errors.** `tiergate-core` has no logger. Exceptions and attempt reasons contain an HTTP
   status, host, exception type or validator reason, never the prompt, the response body or a
   key. `Task.toString()` leaves out the prompt. Tests check each of these.
 - **The ledger.** It stores metadata only: task id, tier, tokens, cost, outcome, reason and
   latency. It stores no prompt or answer text.
 - **Validation.** Every check runs in-process. Generated Java is compiled in memory with
   annotation processing off. It is never written to disk, loaded or run.
+
+### The REST server
+
+- **Listens on 127.0.0.1 only** by default, because it has no caller authentication (see
+  below). A test checks that the default address is loopback.
+- **Never logs prompts or answers.** Spring MVC logs request and response objects at DEBUG and
+  TRACE, so `TaskRequest.toString()` and `TaskResponse.toString()` leave out the prompt and the
+  answer. A test runs with MVC logging at TRACE, where values are not truncated, and fails if
+  either appears. It was checked to fail when either `toString()` leaks.
+- **Error responses never echo what was sent.** Validation errors name the field and the rule.
+  Jackson's parse messages, which can quote the input, are replaced. Unexpected errors return
+  a bare 500 and log only the exception class. Spring Boot's own error details (message,
+  trace, exception) are turned off.
+- **Task ids are restricted** to `[A-Za-z0-9._:-]{1,64}`, because they appear in logs and the
+  ledger. That rules out line breaks and other log injection.
+- **What it does log:** at startup, each tier's model, host and the *name* of its API-key
+  variable.
 
 ### Known limits
 
@@ -287,6 +556,13 @@ System.out.println(ledger.summary());
   and no cost. Some providers bill those requests anyway.
 - **Missing `usage` is estimated.** If a server omits `usage`, token counts are estimated as
   characters ÷ 4, and that call's cost is approximate.
+- **The REST server has no caller authentication.** Anyone who can reach the port can send
+  tasks and spend money on the hosted tiers. Put it behind an authenticating proxy, or keep it
+  on loopback.
+- **The server's ledger is in memory.** It grows with every call and is not bounded, and it is
+  lost on restart. Fine for a demo, not for a long-running service.
+- **No request rate limit or concurrency limit.** Each request runs on a virtual thread and
+  blocks until routing finishes.
 
 ## Cost accounting
 
@@ -313,9 +589,9 @@ System.out.println(ledger.summary());
 - **LLM-as-judge, voting or confidence scores**, for the reasons in the ADR.
 - **Running generated code.** That would need a real sandbox.
 - **Streaming, tool calls and multi-turn chat.** Each task is a single prompt and a single answer.
-- **Production gateway features:** rate limiting, backoff between retries, caching, a persistent
-  ledger, auth for callers. A Spring Boot REST layer is planned as a separate step. The core
-  stays free of framework dependencies.
+- **Production gateway features:** caller authentication, rate limiting, backoff between
+  retries, caching, a persistent ledger. The REST server is a thin layer for trying the router
+  over HTTP, not a hardened gateway. The core stays free of framework dependencies.
 - **Model quality rankings.** The bench uses fakes on purpose. Its numbers are not claims about
   any real model.
 
@@ -329,11 +605,21 @@ mvn test
 mvn -q -pl tiergate-core compile exec:java
 ```
 
+```bash
+mvn -q -pl tiergate-server -am test -Dtest=ExamplesTest -Dsurefire.failIfNoSpecifiedTests=false -Dtiergate.writeExamples=true
+```
+
+The last command regenerates `tiergate-server/examples/` after a bench task changes.
+
 - **Build:** compiles with `-Xlint:all` and no warnings.
-- **Tests:** cover each validator (passing and failing), the escalation path, a mock hosted
+- **Core tests:** cover each validator (passing and failing), the escalation path, a mock hosted
   client that fails the test if a SENSITIVE task reaches it, and the ledger arithmetic, with
   expected figures worked out by hand in comments. The HTTP client is tested against an
   in-process server on 127.0.0.1, with no network.
+- **Server tests:** call the running server over real HTTP on a random loopback port. They
+  cover every bench task, a SENSITIVE task that must not reach mocked hosted tiers, bad
+  requests, the no-prompts-in-logs check, and the shipped YAML: its validators must give
+  the same verdicts as the bench's on every bench answer.
 - **Bench fixtures:** all bench people, companies and records are fictional. Email addresses
   use reserved `example.*` domains. Test secrets are built by joining string fragments, so the
   repository doesn't trip secret scanners.

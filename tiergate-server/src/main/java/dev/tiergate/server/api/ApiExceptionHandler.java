@@ -2,7 +2,6 @@ package dev.tiergate.server.api;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -99,8 +98,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     private static ProblemDetail problem(String detail, List<TaskRequest.FieldProblem> errors) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail);
         if (!errors.isEmpty()) {
-            problem.setProperty("errors", errors.stream()
-                    .map(p -> Map.of("field", p.field(), "message", p.message())).toList());
+            problem.setProperty("errors", errors);
         }
         return problem;
     }

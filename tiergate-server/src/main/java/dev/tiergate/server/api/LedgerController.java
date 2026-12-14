@@ -5,6 +5,7 @@ import dev.tiergate.ledger.LedgerEntry;
 import dev.tiergate.ledger.LedgerSummary;
 import dev.tiergate.model.Sensitivity;
 import dev.tiergate.model.Tier;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,7 +32,9 @@ class LedgerController {
                        String savingsPercent) {
 
         static SummaryView of(LedgerSummary s) {
-            return new SummaryView(s.tasks(), s.tasksPassed(), s.passRate(), s.calls(), s.callsByTier(),
+            Map<Tier, Integer> byTier = new EnumMap<>(Tier.class); // LOCAL, MID, LARGE order
+            byTier.putAll(s.callsByTier());
+            return new SummaryView(s.tasks(), s.tasksPassed(), s.passRate(), s.calls(), byTier,
                     TaskResponse.money(s.totalCost()), TaskResponse.money(s.sensitiveCost()),
                     TaskResponse.money(s.publicCost()), TaskResponse.money(s.largeOnlyEstimate()),
                     s.savingsPercent().toPlainString());
